@@ -1,0 +1,17 @@
+{{ define "main" }}
+<h1>{{ .Title }}</h1>
+{{ .Content }}
+{{ if .IsHome }}
+  {{ range site.Sections.ByWeight }}{{ if ne .Type "floor" }}
+    <h2><a href="{{ .RelPermalink }}">{{ .Title }}</a> ({{ len .Pages }})</h2>
+  {{ end }}{{ end }}
+{{ else }}
+  <ul>
+  {{ range .Pages.ByWeight }}
+    <li><a href="{{ .RelPermalink }}">{{ .Title }}</a>
+      {{ with .Params.floor }}({{ delimit . ", " }} floor){{ end }}
+      {{ with .Resources.ByType "image" }}{{ len . }} images{{ end }}</li>
+  {{ end }}
+  </ul>
+{{ end }}
+{{ end }}

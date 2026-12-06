@@ -1,0 +1,9 @@
+# Hugo build output
+/public/
+/resources/_gen/
+.hugo_build.lock
+
+# Cached copy of the old site's HTML (scripts/build_tree.py)
+/.cache/
+
+.DS_Store

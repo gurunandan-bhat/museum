@@ -1,0 +1,6 @@
+{{ define "main" }}
+<p><a href="{{ .Parent.RelPermalink }}">{{ .Parent.Title }}</a>
+  {{ range .GetTerms "floor" }} · <a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}</p>
+<h1>{{ .Title }}</h1>
+{{ .Content }}
+{{ end }}

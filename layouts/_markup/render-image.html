@@ -1,0 +1,15 @@
+{{- /* Markdown images: look in the page bundle first, then in assets/images/ (shared images).
+       A missing image fails the build, so broken references are caught early. */ -}}
+{{- $src := .Destination -}}
+{{- $img := .Page.Resources.Get $src -}}
+{{- if not $img }}{{ $img = resources.Get (printf "images/%s" $src) }}{{ end -}}
+{{- if $img -}}
+  {{- $tag := printf `<img src="%s" width="%d" height="%d" alt="%s" loading="lazy">` $img.RelPermalink $img.Width $img.Height .PlainText -}}
+  {{- if .Title -}}
+<figure>{{ $tag | safeHTML }}<figcaption>{{ .Title }}</figcaption></figure>
+  {{- else -}}
+{{ $tag | safeHTML }}
+  {{- end -}}
+{{- else -}}
+  {{- errorf "image %q not found for %s" $src .Page.File.Path -}}
+{{- end -}}

@@ -1,0 +1,9 @@
+baseURL = "https://museumhousesofgoa.com/"
+locale = "en"
+title = "Houses of Goa Museum"
+
+# Face 2 of the information architecture: every exhibit page is tagged with
+# its floor, and Hugo builds /floor/first/, /floor/second/, /floor/attic/.
+# Tags and categories are not used.
+[taxonomies]
+  floor = "floor"
