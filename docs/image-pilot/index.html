@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Upscaling Pilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;800&family=Alegreya:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a review sheet for a museum's image restoration decision
+   IDEA a conservator's examination bench: one object under the lens, a condition label beside it
+   PICTURE the live before/after slider on the selected image, large
+   COLOUR lime-wash white ground, Goan oxide red band, indigo window-shutter blue accent, ochre for "review"
+   TYPE Alegreya Sans 800 for titles and labels + Alegreya for notes
+   LAYOUT laptop: slider 2/3, label and catalogue 1/3; phone: title, slider, label, catalogue */
+:root{color-scheme:light dark;
+--bg:light-dark(#fdfcfa,#15110f);--ink:light-dark(#1c1714,#f2ebe4);--mute:light-dark(#5f554e,#b5a99f);
+--rule:light-dark(#e4ddd5,#3a312b);--panel:light-dark(#f5f1ec,#211b17);
+--red:light-dark(#a3261c,#e0705f);--band:light-dark(#a3261c,#4a1410);--bandink:#fff8f2;
+--blue:light-dark(#22408f,#93a9ee);--ochre:light-dark(#9a6200,#e3b04a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+h1,h2,h3{font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--band);color:var(--bandink)}
+header .wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px 48px;align-items:end}
+header h1{font-size:clamp(32px,4.6vw,50px)}
+header p{margin:12px 0 0;font:17px/1.5 Alegreya,Georgia,serif;max-width:62ch;opacity:.95}
+.tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:rgba(255,255,255,.25)}
+.tally div{background:var(--band);padding:10px 12px}
+.tally b{display:block;font-size:clamp(32px,4vw,44px);line-height:1}
+.tally span{font-size:14px}
+main .wrap{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:32px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{font:500 15px "Alegreya Sans",sans-serif;padding:10px 14px;min-height:44px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.view{overflow:auto;background:var(--panel);border:1px solid var(--rule);border-radius:6px;display:flex;justify-content:center;padding:12px}
+.view.fit{max-height:none}
+.stage{position:relative;flex:none;user-select:none;touch-action:pan-y}
+.stage img{position:absolute;inset:0;width:100%;height:100%}
+.stage .top{clip-path:inset(0 0 0 var(--x,50%))}
+.handle{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.45);pointer-events:none}
+.handle::after{content:"";position:absolute;top:50%;left:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.stage input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.tag{position:absolute;top:8px;font:500 13px "Alegreya Sans",sans-serif;background:rgba(20,16,14,.78);color:#fff;padding:3px 8px;border-radius:3px;pointer-events:none}
+.tag.l{left:8px}.tag.r{right:8px}
+.cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:14px;color:var(--mute);margin-top:8px}
+.today{display:flex;gap:16px;align-items:flex-start;margin-top:20px;padding-top:16px;border-top:1px solid var(--rule)}
+.today .px{flex:none;background:var(--panel);border:1px solid var(--rule);padding:8px}
+.today p{margin:0;font:15px/1.5 Alegreya,Georgia,serif;color:var(--mute)}
+aside h2{font-size:clamp(26px,3vw,34px)}
+.meta{font-size:15px;color:var(--mute);margin:6px 0 14px}
+.badge{display:inline-block;font:800 15px "Alegreya Sans",sans-serif;padding:4px 10px;border-radius:3px;color:#fff}
+.v-good{background:var(--blue)}.v-review{background:var(--ochre)}.v-reject{background:var(--red)}
+:root .badge{color:var(--bg)}
+.note{font:17px/1.55 Alegreya,Georgia,serif;margin:12px 0 20px}
+.nav{display:flex;gap:8px;margin-bottom:24px}
+.nav button{flex:1;font:500 15px "Alegreya Sans",sans-serif;min-height:44px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+.cat h3{font-size:16px;margin:16px 0 8px;display:flex;align-items:center;gap:8px}
+.cat h3 i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.thumbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.thumbs a{display:block;aspect-ratio:1;border:2px solid transparent;border-radius:4px;overflow:hidden;background:var(--panel)}
+.thumbs a img{width:100%;height:100%;object-fit:cover}
+.thumbs a[aria-current=true]{border-color:var(--ink)}
+section.method .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;border-top:1px solid var(--rule);padding-top:32px}
+section.method h2{font-size:22px;margin-bottom:8px}
+section.method p,section.method li{font:16px/1.55 Alegreya,Georgia,serif}
+section.method ol,section.method ul{padding-left:20px;margin:0}
+section.method p{margin:0 0 8px}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:900px){main .wrap{grid-template-columns:minmax(0,1fr)}section.method .wrap{grid-template-columns:minmax(0,1fr)}header .wrap{grid-template-columns:minmax(0,1fr)}.thumbs{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:600px){.thumbs{grid-template-columns:repeat(4,minmax(0,1fr))}.today{flex-direction:column}}
+@media(prefers-reduced-motion:no-preference){.stage .top,.handle{transition:none}.thumbs a{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div>
+    <h1>AI upscaling helps photographs, but rewrites mosaics, frescoes and old views</h1>
+    <p>Pilot on 12 images from museumhousesofgoa.com, enlarged 2.5×. Drag the slider to compare a plain enlargement (left) with the AI enlargement (right). The verdict beside each image is a first read. You decide.</p>
+  </div>
+  <div class="tally" aria-label="Verdict tally">
+    <div><b>4</b><span>Use</span></div>
+    <div><b>5</b><span>Use with care</span></div>
+    <div><b>3</b><span>Do not use</span></div>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <div>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Compare">
+        <button id="m-plain" aria-pressed="true">Plain vs AI</button>
+        <button id="m-orig" aria-pressed="false">Original vs AI</button>
+      </div>
+      <div class="seg" role="group" aria-label="Zoom">
+        <button id="z-fit" aria-pressed="true">Fit</button>
+        <button id="z-1" aria-pressed="false">Actual pixels</button>
+      </div>
+    </div>
+    <div class="view" id="view">
+      <div class="stage" id="stage">
+        <img id="imgL" alt="">
+        <img id="imgR" class="top" alt="">
+        <div class="handle"></div>
+        <span class="tag l" id="tagL">Plain 2.5×</span><span class="tag r">AI 2.5×</span>
+        <input type="range" id="slide" min="0" max="100" value="50" step="0.5" aria-label="Comparison position">
+      </div>
+    </div>
+    <div class="cap"><span id="capL"></span><span>Use ← → on the slider to move it</span></div>
+    <div class="today">
+      <div class="px"><img id="tiny" alt=""></div>
+      <p id="todayTxt"></p>
+    </div>
+  </div>
+
+  <aside>
+    <h2 id="title"></h2>
+    <div class="meta" id="meta"></div>
+    <span class="badge" id="badge"></span>
+    <p class="note" id="note"></p>
+    <div class="nav"><button id="prev">← Previous</button><button id="next">Next →</button></div>
+    <div id="cats"></div>
+  </aside>
+</div></main>
+
+<section class="method band"><div class="wrap">
+  <div>
+    <h2>How this was made</h2>
+    <ol>
+      <li>Downloaded each image from the live site, unmodified.</li>
+      <li>Ran Real-ESRGAN (model <code>realesrgan-x4plus</code>) locally on this Mac: 4× upscale, 13 seconds for all 12.</li>
+      <li>Resized the 4× result down to exactly 2.5×, saved as JPEG at quality 90.</li>
+      <li>Made the "plain" version with standard resampling to the same 2.5× size.</li>
+    </ol>
+  </div>
+  <div>
+    <h2>What the pilot shows</h2>
+    <ul>
+      <li>Photographs of buildings, objects and line drawings improve clearly.</li>
+      <li>Where the subject <em>is</em> the texture (mosaic shards, brushwork, hatching), the model replaces it with its own guess.</li>
+      <li>Faces and lettering get altered, which matters on a heritage site.</li>
+      <li>The smaller the source, the more is invented: most originals here are 105–420 px wide.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Recommendation</h2>
+    <p>First, ask the museum for original photos and scans. Then run AI upscaling on everything, keep the originals, and approve each result by eye. Default to "use" for photographs and drawings. Default to "plain enlargement" for mosaics, frescoes, historic views and anything with faces or text.</p>
+  </div>
+</div></section>
+<footer class="band"><div class="wrap">Pilot for the Houses of Goa Museum website rebuild. Images are from museumhousesofgoa.com and are shown for review only.</div></footer>
+
+<script>
+{
+const D=[
+ {id:"sil1",t:"The Silva House",pg:"Houses",k:"Photograph",w:260,h:150,v:"good",n:"Cornices, balcony rails and roof edges come out clean, and the foliage reads naturally. A clear improvement over the plain enlargement."},
+ {id:"tv2",t:"Tulsi Vrindavan",pg:"Architecture Patterns",k:"Photograph",w:194,h:200,v:"good",n:"Crisp tiers and clean painted surfaces. The cracked plaster behind keeps its character."},
+ {id:"fur1",t:"Indo-Portuguese settee",pg:"Architecture Patterns",k:"Photograph",w:297,h:200,v:"good",n:"Upholstery, frame and floor tiles are much sharper. The gilt carving is smoothed into blobs, so close-ups of carving would need the original photograph."},
+ {id:"gl1",t:"Archer drawing",pg:"Glimpses of Goa",k:"Line drawing",w:130,h:200,v:"good",n:"Line art upscales best: strokes stay sharp and continuous, and the leaves gain clean edges."},
+ {id:"hprg-1",t:"Portrait",pg:"Historic Pictorial Records",k:"Historic photograph",w:105,h:144,v:"review",n:"Looks sharp, but at 105 px wide the face, beard and coat texture are largely invented by the model. Acceptable only if marked as enhanced."},
+ {id:"hprg-3",t:"Fort on a headland",pg:"Historic Pictorial Records",k:"Engraving",w:235,h:141,v:"review",n:"The main shapes hold, but the fine hatching in the sky and water turns into smudges and streaks."},
+ {id:"rail1",t:"Lettered balustrade",pg:"Railings",k:"Photograph",w:366,h:200,v:"review",n:"Balusters and wall are cleaner, but the letters of DIOGO are reshaped: the O and G change form."},
+ {id:"fr5",t:"Painted deity",pg:"Frescoes and Wall Paintings",k:"Wall painting",w:146,h:200,v:"review",n:"Outlines sharpen, but at 146 px wide the face and ornament are the model's guesses, not the painting."},
+ {id:"cm5",t:"Vase motif",pg:"China Mosaic Flooring",k:"Mosaic",w:225,h:150,v:"review",n:"It looks like mosaic, but the outline of every piece is invented. These are not the real shards."},
+ {id:"cm1",t:"Vine border",pg:"China Mosaic Flooring",k:"Mosaic",w:225,h:150,v:"reject",n:"The broken-porcelain pieces vanish: the floor becomes a smooth stencil with a crackle glaze. This erases the very thing the page is about."},
+ {id:"fr1",t:"Figure in a tree",pg:"Frescoes and Wall Paintings",k:"Wall painting",w:362,h:200,v:"reject",n:"The hair falling down the figure's back is lost and the face is redrawn. The yellow ground also shifts towards orange. Compare with the plain version."},
+ {id:"evw1",t:"Houses on a hillside",pg:"Goan Houses: Early Views",k:"Hand-coloured early view",w:417,h:200,v:"reject",n:"The paper and paint texture turns into scratchy streaks across the hillside and sky."}
+];
+const V={good:"Use",review:"Use with care",reject:"Do not use"};
+const $=id=>document.getElementById(id);
+const st={i:0,mode:"plain",zoom:"fit",x:50};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+$("cats").innerHTML=["good","review","reject"].map(v=>`<div class="cat"><h3><i class="v-${v}"></i>${V[v]}</h3><div class="thumbs">${
+  D.map((d,i)=>d.v===v?`<a href="#${esc(d.id)}" data-i="${i}" title="${esc(d.t)}"><img src="img/ai/${esc(d.id)}.jpg" alt="${esc(d.t)}" loading="lazy"></a>`:"").join("")}</div></div>`).join("");
+function size(){
+  const d=D[st.i],W=Math.round(d.w*2.5),H=Math.round(d.h*2.5),s=$("stage"),vw=$("view").clientWidth-26;
+  if(st.zoom==="fit"){const k=Math.min(1,vw/W,Math.max(420,window.innerHeight*0.66)/H);s.style.width=W*k+"px";s.style.height=H*k+"px"}
+  else{s.style.width=W+"px";s.style.height=H+"px"}
+}
+function render(){
+  const d=D[st.i];
+  $("imgL").src=(st.mode==="plain"?"img/plain/":"img/orig/")+d.id+".jpg";
+  $("imgL").style.imageRendering=st.mode==="orig"?"pixelated":"auto";
+  $("imgR").src="img/ai/"+d.id+".jpg";
+  $("imgL").alt=d.t+(st.mode==="plain"?", plain enlargement":", original pixels");
+  $("imgR").alt=d.t+", AI enlargement";
+  $("tagL").textContent=st.mode==="plain"?"Plain 2.5×":"Original pixels";
+  $("capL").textContent=`${d.w}×${d.h} px original → ${Math.round(d.w*2.5)}×${Math.round(d.h*2.5)} px`;
+  $("tiny").src="img/orig/"+d.id+".jpg";$("tiny").width=d.w;$("tiny").height=d.h;$("tiny").alt=d.t+", original at actual size";
+  $("todayTxt").textContent=`What the site serves today, at actual size: ${d.w}×${d.h} px.`;
+  $("title").textContent=d.t;
+  $("meta").textContent=`${d.pg}, ${d.k.toLowerCase()}`;
+  const b=$("badge");b.className="badge v-"+d.v;b.textContent=V[d.v];
+  $("note").textContent=d.n;
+  document.querySelectorAll(".thumbs a").forEach(a=>a.setAttribute("aria-current",+a.dataset.i===st.i));
+  size();
+}
+function setX(x){st.x=x;$("stage").style.setProperty("--x",x+"%")}
+function go(i){st.i=(i+D.length)%D.length;if(location.hash.slice(1)!==D[st.i].id)history.replaceState(null,"","#"+D[st.i].id);render()}
+function fromHash(){const h=location.hash.slice(1),i=D.findIndex(d=>d.id===h);st.i=i<0?0:i;render()}
+$("slide").addEventListener("input",e=>setX(+e.target.value));
+$("prev").addEventListener("click",()=>go(st.i-1));
+$("next").addEventListener("click",()=>go(st.i+1));
+$("cats").addEventListener("click",e=>{const a=e.target.closest("a[data-i]");if(!a)return;e.preventDefault();go(+a.dataset.i)});
+const seg=(ids,key,val)=>ids.forEach(([id,v])=>$(id).addEventListener("click",()=>{st[key]=v;ids.forEach(([j,w])=>$(j).setAttribute("aria-pressed",w===v));render()}));
+seg([["m-plain","plain"],["m-orig","orig"]],"mode");
+seg([["z-fit","fit"],["z-1","one"]],"zoom");
+window.addEventListener("hashchange",fromHash);
+const ro=new ResizeObserver(()=>size());ro.observe($("view"));
+setX(50);fromHash();
+}
+</script>
+</body>
+</html>
